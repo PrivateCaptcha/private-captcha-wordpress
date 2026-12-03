@@ -110,7 +110,7 @@ jobs:
     - name: Start and provision WordPress
       run: make run-e2e
 
-    - name: Run WPForms e2e tests
+    - name: Run form integration e2e tests
       run: make test-e2e
 
     - name: Collect container logs
@@ -121,7 +121,7 @@ jobs:
       if: failure()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
-        name: wpforms-e2e-failure
+        name: form-integration-e2e-failure
         path: |
           test-results/
           e2e-docker.log

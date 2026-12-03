@@ -41,7 +41,7 @@ Requires Docker Compose with `--wait` support, Node.js 20+, and the plugin's Com
    cp docker/.env.e2e.example docker/.env.e2e
    ```
 
-2. Set `PC_API_KEY` and `PC_SITEKEY` in `docker/.env.e2e` using a real development property with **Allow localhost** enabled. A low, constant challenge difficulty keeps the test fast. Both browser-side solving and server-side verification use the real Private Captcha service and require internet access.
+2. Set `PC_API_KEY` and `PC_SITEKEY` in `docker/.env.e2e` using a dedicated development property with **Allow localhost** enabled. For both local and CI credentials, set the lowest [**Base difficulty**](https://docs.privatecaptcha.com/docs/reference/property-settings/#base-difficulty) and set **Difficulty growth** to **Constant**. Check that no [difficulty rule](https://docs.privatecaptcha.com/docs/reference/rules/) raises the difficulty or growth for automated browsers or cloud runners on this property. Both browser-side solving and server-side verification use the real Private Captcha service and require internet access.
 
    The [public dummy sitekey](https://docs.privatecaptcha.com/docs/reference/testing/) is currently unsuitable: its verification code `10` is rejected by the PHP SDK's `isOK()` method. Provisioning rejects that sitekey explicitly.
 
@@ -73,6 +73,8 @@ Formidable Forms uses its default server-side validation with AJAX submission en
 WooCommerce has one happy-path test for the block checkout and one for the legacy shortcode checkout. Both fill billing details, solve a real CAPTCHA, verify the solution is sent with checkout, and assert successful order creation and the order confirmation page using bank transfer. The block test also checks the Store API order status and payment result. Checkout responses are captured from the real server before being forwarded unchanged to the browser, avoiding a Chrome response-body race during the confirmation redirect. Each checkout also covers server-side rejection of an unsolved CAPTCHA even when Place Order is manually re-enabled.
 
 Default auto mode prepares the challenge when the form gains focus, but the visible widget still requires a "Click to verify" click. WPForms and Formidable Forms replace the form with a confirmation message on success; the tests retain the documented widget object to check the reset after that replacement. Screenshots and Playwright traces are retained in `test-results/` on failure.
+
+If the widget stays on **Verifying** and Submit never enables, check the e2e property's challenge difficulty. In CI, Playwright stops after the first failed test or after eight minutes, leaving time to upload diagnostics before the job timeout.
 
 Chromium is installed inside the ignored `node_modules/` directory rather than a shared browser cache. The test command sets `PLAYWRIGHT_BROWSERS_PATH=0` to use that installation.
 

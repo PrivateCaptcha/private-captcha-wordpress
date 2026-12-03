@@ -50,6 +50,7 @@ services:
       WORDPRESS_DB_NAME: wordpress
       WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
     volumes:
+      - ./e2e-php.ini:/usr/local/etc/php/conf.d/zz-e2e.ini:ro
       - wordpress_data:/var/www/html
       - ../private-captcha:/var/www/html/wp-content/plugins/private-captcha:ro
       - ../tests/e2e:/e2e:ro
