@@ -427,8 +427,18 @@ class ContactForm7 extends AbstractIntegration {
 		}
 
 		if ( ! $this->client->is_available() ) {
-			$this->write_log( 'Skipping captcha verification in Contact Form 7 as PC client is not available' );
-			return $spam;
+			$this->write_log( 'Captcha service is currently unavailable for Contact Form 7' );
+
+			if ( is_object( $submission ) && method_exists( $submission, 'add_spam_log' ) ) {
+				$submission->add_spam_log(
+					array(
+						'agent'  => 'privatecaptcha',
+						'reason' => __( 'Captcha service is currently unavailable.', 'private-captcha' ),
+					)
+				);
+			}
+
+			return true;
 		}
 
 		$solution = $this->get_captcha_solution();
