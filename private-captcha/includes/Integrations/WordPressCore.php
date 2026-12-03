@@ -356,6 +356,27 @@ class WordPressCore extends AbstractIntegration {
 	 * @return array<string, mixed> The comment data.
 	 */
 	public function verify_comment_captcha( array $commentdata ): array {
+		// The captcha widget is only rendered on the front-end comment form
+		// (modify_comment_submit_field(), hooked to comment_form_submit_field).
+		// WordPress applies the preprocess_comment filter to every wp_new_comment()
+		// caller, including pingbacks and trackbacks (comment_type), XML-RPC
+		// comments such as wp.newComment (XMLRPC_REQUEST), and the wp-admin inline
+		// "Reply"/"Add comment" AJAX handler (is_admin(), via admin-ajax.php).
+		// None of those paths render a widget or carry a captcha solution, so
+		// verifying them would read an empty solution, always fail, and hard-block
+		// the request via wp_die(). Skip verification for those paths, mirroring
+		// the WooCommerce integration's principle of never verifying a solution
+		// that was never rendered.
+		$comment_type = $commentdata['comment_type'] ?? 'comment';
+		if (
+			in_array( $comment_type, array( 'pingback', 'trackback' ), true )
+			|| ( defined( 'XMLRPC_REQUEST' ) && constant( 'XMLRPC_REQUEST' ) )
+			|| is_admin()
+		) {
+			$this->write_log( 'Skipping comment captcha verification for non-form comment path.' );
+			return $commentdata;
+		}
+
 		$user_is_logged_in = is_user_logged_in();
 		$should_verify     = false;
 
