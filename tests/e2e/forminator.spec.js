@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-async function submitForminator(page, submit) {
-  const responsePromise = page.waitForResponse((response) =>
-    response.url().endsWith('/wp-admin/admin-ajax.php') &&
-    response.request().method() === 'POST' &&
-    response.request().postData()?.includes('forminator_submit_form_custom-forms'),
-  );
-  await submit.click();
-  const response = await responsePromise;
+async function submitForminator(page, triggerSubmit) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith('/wp-admin/admin-ajax.php') &&
+      response.request().method() === 'POST' &&
+      response.request().postData()?.includes('forminator_submit_form_custom-forms'),
+    ),
+    triggerSubmit(),
+  ]);
   expect(response.ok()).toBe(true);
   return response.json();
 }
@@ -23,9 +24,13 @@ test('Forminator rejects submission with unsolved Private Captcha even if Submit
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Bypass only the button guard; leave the CAPTCHA unsolved.
-  await submit.evaluate((button) => { button.disabled = false; });
-  expect(await submitForminator(page, submit)).toMatchObject({
+  // Keep the CAPTCHA unsolved. Enable and click together so a late CAPTCHA init
+  // cannot re-disable Submit between the two actions.
+  const result = await submitForminator(page, () => submit.evaluate((button) => {
+    button.disabled = false;
+    button.click();
+  }));
+  expect(result).toMatchObject({
     success: false,
     data: { errors: [{ 'private-captcha': 'Captcha verification failed. Please try again.' }] },
   });
@@ -52,7 +57,7 @@ test('Forminator submits with Private Captcha and resets for a second submission
     await widget.getByText('Click to verify', { exact: true }).click();
     await expect(submit).toBeEnabled({ timeout: 60_000 });
     expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeTruthy();
-    expect(await submitForminator(page, submit)).toMatchObject({ success: true });
+    expect(await submitForminator(page, () => submit.click())).toMatchObject({ success: true });
     await expect(form.locator('.forminator-response-message')).toContainText('Forminator e2e submission received.');
     await expect(email).toHaveValue('');
     await expect.poll(() => widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
@@ -90,7 +95,7 @@ for (const validation of [
     await email.press('Tab');
     await widget.getByText('Click to verify', { exact: true }).click();
     await expect(submit).toBeEnabled({ timeout: 60_000 });
-    expect(await submitForminator(page, submit)).toMatchObject({ success: true });
+    expect(await submitForminator(page, () => submit.click())).toMatchObject({ success: true });
     await expect(form.locator('.forminator-response-message')).toContainText('Forminator e2e submission received.');
   });
 }
