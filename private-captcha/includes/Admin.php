@@ -556,8 +556,8 @@ class Admin {
 	public function woocommerce_skip_stripe_express_checkout_callback(): void {
 		$value = Settings::is_stripe_express_checkout_skip_enabled();
 		echo '<input type="checkbox" id="woocommerce_skip_stripe_express_checkout" name="private_captcha_settings[woocommerce_skip_stripe_express_checkout]" value="1" aria-describedby="woocommerce_skip_stripe_express_checkout_description"' . checked( $value, true, false ) . ' /> ';
-		echo '<label for="woocommerce_skip_stripe_express_checkout">' . esc_html__( 'Skip captcha for express checkout (Apple Pay, Google Pay, Amazon Pay, Link) via WooCommerce Stripe Gateway.', 'private-captcha' ) . '</label>';
-		echo '<p id="woocommerce_skip_stripe_express_checkout_description" class="description">' . esc_html__( 'This reduces bot protection for Stripe express checkout. The wallet type is reported by the checkout request.', 'private-captcha' ) . '</p>';
+		echo '<label for="woocommerce_skip_stripe_express_checkout">' . esc_html__( 'Skip captcha for express checkout via WooCommerce Stripe Gateway.', 'private-captcha' ) . '</label>';
+		echo '<p id="woocommerce_skip_stripe_express_checkout_description" class="description">' . esc_html__( 'This reduces bot protection for Stripe express (Apple Pay, Google Pay, Amazon Pay, Link) checkout.', 'private-captcha' ) . '</p>';
 	}
 
 	/**
