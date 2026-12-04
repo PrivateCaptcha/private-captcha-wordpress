@@ -27,6 +27,17 @@ use WP_REST_Server;
 class WooCommerce extends AbstractIntegration {
 
 	/**
+	 * Express wallet types reported by the WooCommerce Stripe Gateway via the
+	 * `express_payment_type` payment_data key on the Store API checkout POST.
+	 * Kept in sync with \WC_Stripe_Payment_Methods::EXPRESS_PAYMENT_METHODS
+	 * (which lists the same four wallets) so newly added wallets are picked up
+	 * automatically when the gateway constant is available at runtime.
+	 *
+	 * @var list<string>
+	 */
+	private const STRIPE_EXPRESS_WALLETS = array( 'apple_pay', 'google_pay', 'amazon_pay', 'link' );
+
+	/**
 	 * WooCommerce login form settings field.
 	 *
 	 * @var SettingsField
@@ -513,14 +524,24 @@ class WooCommerce extends AbstractIntegration {
 			return false;
 		}
 
-		$wallet = null;
+		$wallet  = null;
+		$wallets = self::STRIPE_EXPRESS_WALLETS;
+		// Pick up wallets the active Stripe Gateway reports, if available, so
+		// newly added express wallets are exempted automatically.
+		if ( class_exists( '\WC_Stripe_Payment_Methods' ) && defined( '\WC_Stripe_Payment_Methods::EXPRESS_PAYMENT_METHODS' ) ) {
+			$gateway_wallets = constant( '\WC_Stripe_Payment_Methods::EXPRESS_PAYMENT_METHODS' );
+			if ( is_array( $gateway_wallets ) ) {
+				$wallets = array_values( array_filter( array_map( 'strval', $gateway_wallets ), 'is_string' ) );
+			}
+		}
+
 		foreach ( $payment_data as $item ) {
 			if ( ! is_array( $item ) || ! is_string( $item['key'] ?? null ) ) {
 				return false;
 			}
 			// WooCommerce normalizes these keys when setting up the gateway's payment context.
 			if ( 'express_payment_type' === sanitize_key( $item['key'] ) ) {
-				if ( null !== $wallet || ! in_array( $item['value'] ?? null, array( 'apple_pay', 'google_pay' ), true ) ) {
+				if ( null !== $wallet || ! in_array( $item['value'] ?? null, $wallets, true ) ) {
 					return false;
 				}
 				$wallet = $item['value'];
