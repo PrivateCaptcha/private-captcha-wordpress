@@ -74,7 +74,7 @@ WooCommerce has one happy-path test for the block checkout and one for the legac
 
 Default auto mode prepares the challenge when the form gains focus, but the visible widget still requires a "Click to verify" click. WPForms and Formidable Forms replace the form with a confirmation message on success; the tests retain the documented widget object to check the reset after that replacement. Screenshots and Playwright traces are retained in `test-results/` on failure.
 
-If the widget stays on **Verifying** and Submit never enables, check the e2e property's challenge difficulty. In CI, Playwright stops after the first failed test or after eight minutes, leaving time to upload diagnostics before the job timeout.
+If the widget stays on **Verifying** and Submit never enables, check the e2e property's challenge difficulty. In CI, Playwright stops after the first failed test or when its 12-minute suite deadline expires. The 20-minute job limit also accounts for setup, diagnostics, and Docker cleanup.
 
 Chromium is installed inside the ignored `node_modules/` directory rather than a shared browser cache. The test command sets `PLAYWRIGHT_BROWSERS_PATH=0` to use that installation.
 
