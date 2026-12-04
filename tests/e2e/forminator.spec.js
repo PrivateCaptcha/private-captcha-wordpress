@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { clickReenabledSubmit } from './submit-utils.js';
 
 async function submitForminator(page, triggerSubmit) {
   const [response] = await Promise.all([
@@ -24,12 +25,7 @@ test('Forminator rejects submission with unsolved Private Captcha even if Submit
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Keep the CAPTCHA unsolved. Enable and click together so a late CAPTCHA init
-  // cannot re-disable Submit between the two actions.
-  const result = await submitForminator(page, () => submit.evaluate((button) => {
-    button.disabled = false;
-    button.click();
-  }));
+  const result = await submitForminator(page, () => clickReenabledSubmit(submit));
   expect(result).toMatchObject({
     success: false,
     data: { errors: [{ 'private-captcha': 'Captcha verification failed. Please try again.' }] },

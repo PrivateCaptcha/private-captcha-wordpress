@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { clickReenabledSubmit } from './submit-utils.js';
 
 async function addProductToCart(page) {
   await page.goto('/?product=woocommerce-e2e-product');
@@ -41,15 +42,13 @@ test('WooCommerce block checkout rejects an order with unsolved Private Captcha 
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Bypass only the button guard; submit through WooCommerce's real checkout handler.
-  await submit.evaluate((button) => { button.disabled = false; });
-  await expect(submit).toBeEnabled();
-  const responsePromise = page.waitForResponse((response) =>
-    response.request().method() === 'POST' &&
-    /\/wc\/store\/v1\/checkout(?:[?&]|$)/.test(decodeURIComponent(response.url())),
-  );
-  await submit.click();
-  const response = await responsePromise;
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === 'POST' &&
+      /\/wc\/store\/v1\/checkout(?:[?&]|$)/.test(decodeURIComponent(response.url())),
+    ),
+    clickReenabledSubmit(submit),
+  ]);
   const submitted = response.request().postDataJSON();
 
   expect(submitted.payment_method).toBe('bacs');
@@ -136,15 +135,13 @@ test('WooCommerce legacy checkout rejects an order with unsolved Private Captcha
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Bypass only the button guard; submit through WooCommerce's real checkout handler.
-  await submit.evaluate((button) => { button.disabled = false; });
-  await expect(submit).toBeEnabled();
-  const responsePromise = page.waitForResponse((response) =>
-    response.request().method() === 'POST' &&
-    new URL(response.url()).searchParams.get('wc-ajax') === 'checkout',
-  );
-  await submit.click();
-  const response = await responsePromise;
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).searchParams.get('wc-ajax') === 'checkout',
+    ),
+    clickReenabledSubmit(submit),
+  ]);
   const submitted = new URLSearchParams(response.request().postData());
 
   expect(submitted.get('payment_method')).toBe('bacs');

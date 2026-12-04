@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { clickReenabledSubmit } from './submit-utils.js';
 
-async function submitContactForm(page, submit) {
-  const responsePromise = page.waitForResponse((response) =>
-    response.request().method() === 'POST' &&
-    /\/contact-form-7\/v1\/contact-forms\/\d+\/feedback(?:[?&]|$)/.test(decodeURIComponent(response.url())),
-  );
-  await submit.click();
-  const response = await responsePromise;
+async function submitContactForm(page, triggerSubmit) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === 'POST' &&
+      /\/contact-form-7\/v1\/contact-forms\/\d+\/feedback(?:[?&]|$)/.test(decodeURIComponent(response.url())),
+    ),
+    triggerSubmit(),
+  ]);
   expect(response.ok()).toBe(true);
   return response.json();
 }
@@ -23,10 +25,7 @@ test('Contact Form 7 rejects submission with unsolved Private Captcha even if Su
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Bypass only the button guard; never solve or click the CAPTCHA widget.
-  await submit.evaluate((button) => { button.disabled = false; });
-  await expect(submit).toBeEnabled();
-  expect(await submitContactForm(page, submit)).toMatchObject({
+  expect(await submitContactForm(page, () => clickReenabledSubmit(submit))).toMatchObject({
     status: 'validation_failed',
     invalid_fields: [{ field: 'cf7-private-captcha', message: 'Please complete Private Captcha.' }],
   });
@@ -59,7 +58,7 @@ test('Contact Form 7 submits with Private Captcha and resets for a second submis
     await expect(submit).toBeEnabled({ timeout: 60_000 });
     expect(await widget.evaluate((element) => !!element._privateCaptcha.solution())).toBe(true);
 
-    expect(await submitContactForm(page, submit)).toMatchObject({ status: 'mail_sent' });
+    expect(await submitContactForm(page, () => submit.click())).toMatchObject({ status: 'mail_sent' });
     await expect(form.locator('.wpcf7-response-output')).toHaveText('Thank you for your message. It has been sent.');
     // CF7 asynchronously refills the form before its final reset event; wait before reuse.
     await expect(form).toHaveAttribute('data-status', 'sent');
@@ -100,7 +99,7 @@ for (const validation of [
     await email.press('Tab');
     await widget.getByText('Click to verify', { exact: true }).click();
     await expect(submit).toBeEnabled({ timeout: 60_000 });
-    expect(await submitContactForm(page, submit)).toMatchObject({ status: 'mail_sent' });
+    expect(await submitContactForm(page, () => submit.click())).toMatchObject({ status: 'mail_sent' });
     await expect(form.locator('.wpcf7-response-output')).toHaveText('Thank you for your message. It has been sent.');
     await expect.poll(() => widget.evaluate((element) => !!element._privateCaptcha.solution())).toBe(false);
   });

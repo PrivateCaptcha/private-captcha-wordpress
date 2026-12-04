@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { clickReenabledSubmit } from './submit-utils.js';
 
-async function submitFormidable(page, submit) {
-  const responsePromise = page.waitForResponse((response) =>
-    response.url().endsWith('/wp-admin/admin-ajax.php') &&
-    response.request().method() === 'POST' &&
-    response.request().postData()?.includes('action=frm_entries_create'),
-  );
-  await submit.click();
-  const response = await responsePromise;
+async function submitFormidable(page, triggerSubmit) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith('/wp-admin/admin-ajax.php') &&
+      response.request().method() === 'POST' &&
+      response.request().postData()?.includes('action=frm_entries_create'),
+    ),
+    triggerSubmit(),
+  ]);
   expect(response.ok()).toBe(true);
   return response.json();
 }
@@ -24,9 +26,7 @@ test('Formidable Forms rejects submission with unsolved Private Captcha even if 
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Bypass only the button guard; leave the CAPTCHA unsolved.
-  await submit.evaluate((button) => { button.disabled = false; });
-  expect(await submitFormidable(page, submit)).toMatchObject({
+  expect(await submitFormidable(page, () => clickReenabledSubmit(submit))).toMatchObject({
     errors: { private_captcha: 'Captcha verification failed. Please try again.' },
   });
   await expect(form.getByText('Captcha verification failed. Please try again.', { exact: true })).toBeVisible();
@@ -53,7 +53,7 @@ test('Formidable Forms submits with Private Captcha and resets the solution', as
   // Formidable replaces the form on success; retain its widget to check reset.
   const captcha = await page.evaluateHandle(() => window.privateCaptcha.autoWidget);
   expect(await captcha.evaluate((instance) => instance.solution())).toBeTruthy();
-  const result = await submitFormidable(page, submit);
+  const result = await submitFormidable(page, () => submit.click());
   expect(result.content).toContain('Formidable e2e submission received.');
   await expect(page.locator('.frm_message')).toHaveText('Formidable e2e submission received.');
   await expect.poll(() => captcha.evaluate((instance) => instance.solution())).toBeFalsy();
@@ -79,7 +79,7 @@ for (const validation of [
     await expect(submit).toBeEnabled({ timeout: 60_000 });
     await email.fill(validation.value);
     expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeTruthy();
-    const result = await submitFormidable(page, submit);
+    const result = await submitFormidable(page, () => submit.click());
 
     expect(Object.values(result.errors)).toContain(validation.message);
     await expect(form.locator('.frm_error')).toHaveText(validation.message);
@@ -93,7 +93,7 @@ for (const validation of [
     await email.press('Tab');
     await widget.getByText('Click to verify', { exact: true }).click();
     await expect(submit).toBeEnabled({ timeout: 60_000 });
-    const retry = await submitFormidable(page, submit);
+    const retry = await submitFormidable(page, () => submit.click());
     expect(retry.errors).toEqual([]);
     expect(retry).toMatchObject({ content: expect.stringContaining('Formidable e2e submission received.') });
     await expect(page.locator('.frm_message')).toHaveText('Formidable e2e submission received.');

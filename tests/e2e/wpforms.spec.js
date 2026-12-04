@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { clickReenabledSubmit } from './submit-utils.js';
 
 test('WPForms rejects submission with unsolved Private Captcha even if Submit is re-enabled', async ({ page }) => {
   await page.goto('/');
@@ -12,16 +13,14 @@ test('WPForms rejects submission with unsolved Private Captcha even if Submit is
   await expect(submit).toBeDisabled();
   expect(await widget.evaluate((element) => element._privateCaptcha.solution())).toBeFalsy();
 
-  // Bypass only the button guard; never solve or click the CAPTCHA widget.
-  await submit.evaluate((button) => { button.disabled = false; });
-  await expect(submit).toBeEnabled();
-  const responsePromise = page.waitForResponse((response) =>
-    response.url().endsWith('/wp-admin/admin-ajax.php') &&
-    response.request().method() === 'POST' &&
-    response.request().postData()?.includes('wpforms_submit'),
-  );
-  await submit.click();
-  const response = await responsePromise;
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith('/wp-admin/admin-ajax.php') &&
+      response.request().method() === 'POST' &&
+      response.request().postData()?.includes('wpforms_submit'),
+    ),
+    clickReenabledSubmit(submit),
+  ]);
 
   // An unsolved widget omits its solution from WPForms' multipart request.
   expect(response.request().postData()).not.toContain('name="wp-private-captcha-solution"');
