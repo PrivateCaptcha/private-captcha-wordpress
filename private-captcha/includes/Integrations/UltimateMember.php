@@ -112,6 +112,7 @@ class UltimateMember extends AbstractIntegration {
 
 		if ( $this->um_register_field->is_enabled() ) {
 			add_action( 'um_after_register_fields', array( $this, 'show_widget' ), 500 );
+			add_action( 'um_after_register_fields', array( $this, 'maybe_show_error' ), 10 );
 		}
 
 		// For login and registration forms, we use the same hook but check form mode.
@@ -121,6 +122,7 @@ class UltimateMember extends AbstractIntegration {
 
 		if ( $this->um_password_field->is_enabled() ) {
 			add_action( 'um_after_password_reset_fields', array( $this, 'show_widget' ), 500 );
+			add_action( 'um_after_password_reset_fields', array( $this, 'maybe_show_error' ), 10 );
 			add_action( 'um_reset_password_errors_hook', array( $this, 'validate_captcha_password' ), 20, 2 );
 		}
 
@@ -132,6 +134,33 @@ class UltimateMember extends AbstractIntegration {
 	 */
 	public function show_widget(): void {
 		Widget::render( '--border-radius: 0.25rem;' );
+	}
+
+	/**
+	 * Display the Private Captcha error on UM forms that do not render
+	 * non-field errors.
+	 *
+	 * Ultimate Member only renders "other plugins'" non-field error keys on
+	 * login forms via um_display_login_errors() (hooked on um_before_login_fields).
+	 * The register and password-reset templates have no equivalent renderer, so a
+	 * captcha failure stored under the non-field key "privatecaptcha" is silently
+	 * swallowed there. This renders that error directly using the same
+	 * "um-notice err" markup UM itself uses so the visitor gets feedback.
+	 */
+	public function maybe_show_error(): void {
+		$errors = UM()->form()->errors;
+
+		if ( ! is_array( $errors ) || ! isset( $errors['privatecaptcha'] ) ) {
+			return;
+		}
+
+		$error = $errors['privatecaptcha'];
+
+		if ( ! is_string( $error ) || '' === $error ) {
+			return;
+		}
+
+		echo '<p class="um-notice err">' . esc_html( $error ) . '</p>';
 	}
 
 	/**
