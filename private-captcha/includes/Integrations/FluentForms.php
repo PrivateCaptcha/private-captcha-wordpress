@@ -145,6 +145,21 @@ class FluentForms extends AbstractIntegration {
 			);
 		}
 
+		// Conversational Forms are rendered by a separate Vue-based renderer that
+		// never fires the classic `fluentform/render_item_*` hooks the widget is
+		// injected on, so the captcha field can never be present in the POST data.
+		// Use Fluent Forms' server-side (meta-based) detection, which is safe
+		// against the spoofable `isFFConversational` client flag, and skip
+		// verification for those forms instead of failing closed.
+		$form_id = isset( $form->id ) ? absint( $form->id ) : 0;
+		if ( $form_id
+			&& class_exists( '\FluentForm\App\Helpers\Helper' )
+			&& \FluentForm\App\Helpers\Helper::isConversionForm( $form_id )
+		) {
+			$this->write_log( 'Skipping captcha verification for Fluent Forms conversational form ' . $form_id );
+			return $insert_data;
+		}
+
 		$solution = isset( $data[ \PrivateCaptchaWP\Client::FORM_FIELD ] ) && is_string( $data[ \PrivateCaptchaWP\Client::FORM_FIELD ] )
 			? sanitize_text_field( wp_unslash( $data[ \PrivateCaptchaWP\Client::FORM_FIELD ] ) )
 			: '';
