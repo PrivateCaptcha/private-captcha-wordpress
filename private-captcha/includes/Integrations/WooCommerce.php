@@ -144,6 +144,24 @@ class WooCommerce extends AbstractIntegration {
 	}
 
 	/**
+	 * Check whether the installed WooCommerce Stripe Gateway supports the
+	 * express-checkout context detection required to skip captcha for
+	 * Stripe express wallet (Apple Pay, Google Pay, Amazon Pay, Link) requests.
+	 *
+	 * The runtime exemption depends on `WC_Stripe_Express_Checkout_Helper::is_express_checkout_context()`,
+	 * a method introduced in WooCommerce Stripe Gateway 9.6.0 (July 2025). The helper
+	 * class itself exists since 8.8.0, so `class_exists()` alone is insufficient: on
+	 * 8.8.0–9.5.3 the option would otherwise render and save as a silent no-op.
+	 *
+	 * @return bool True when the Stripe gateway is installed and supports the method.
+	 */
+	public function is_stripe_express_checkout_supported(): bool {
+		$helper_class = 'WC_Stripe_Express_Checkout_Helper';
+
+		return class_exists( $helper_class ) && method_exists( $helper_class, 'is_express_checkout_context' );
+	}
+
+	/**
 	 * Check if WooCommerce integration is enabled.
 	 *
 	 * @return bool True if any WooCommerce integration setting is enabled.
@@ -517,6 +535,16 @@ class WooCommerce extends AbstractIntegration {
 			return false;
 		}
 
+		// The express-context confirmation below requires
+		// `WC_Stripe_Express_Checkout_Helper::is_express_checkout_context()`, which only
+		// exists in WooCommerce Stripe Gateway 9.6.0+. Bail before doing any further
+		// work on installs where the method is unavailable so the option degrades
+		// explicitly instead of silently no-op-ing after the payment-data loop.
+		$helper_class = 'WC_Stripe_Express_Checkout_Helper';
+		if ( ! class_exists( $helper_class ) || ! method_exists( $helper_class, 'is_express_checkout_context' ) ) {
+			return false;
+		}
+
 		// Match application/json on the base media type, ignoring parameters such as charset.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare the media type directly without rewriting the header.
 		$content_type = wp_unslash( $_SERVER['CONTENT_TYPE'] ?? '' );
@@ -548,8 +576,7 @@ class WooCommerce extends AbstractIntegration {
 			}
 		}
 
-		$helper_class = 'WC_Stripe_Express_Checkout_Helper';
-		if ( null === $wallet || ! class_exists( $helper_class ) ) {
+		if ( null === $wallet ) {
 			return false;
 		}
 
