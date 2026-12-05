@@ -10,6 +10,11 @@ parameters:
         - '#Function wp_debug_log not found#'
         - message: '#Function UM not found.#'
           path: includes/Integrations/UltimateMember.php
+        # The WooCommerce Stripe Gateway is not part of the analysed stubs, so
+        # method_exists()/class_exists() checks against WC_Stripe_Express_Checkout_Helper
+        # are reported as always false. The class only exists at runtime when the
+        # gateway plugin is active, so these guards are intentional and dynamic.
+        - '#Call to function method_exists\(\) with .*WC_Stripe_Express.* will always evaluate to false#'
     excludePaths:
         - vendor/
 

@@ -391,6 +391,63 @@ class Admin {
 	}
 
 	/**
+	 * Check whether the WooCommerce Stripe Gateway supports the express-checkout
+	 * exemption (helper class and method present, i.e. Stripe Gateway 9.6.0+).
+	 *
+	 * @return bool True when the Stripe gateway supports the express-checkout context check.
+	 */
+	private function is_stripe_express_checkout_supported(): bool {
+		foreach ( $this->integrations->get_all_integrations() as $integration ) {
+			if ( $integration instanceof WooCommerce ) {
+				return $integration->is_stripe_express_checkout_supported();
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Sanitize the Stripe express checkout skip option.
+	 *
+	 * When WooCommerce is unavailable, preserve the previously stored value. When the
+	 * option is being enabled but the Stripe gateway does not support the
+	 * express-checkout context check (gateway missing or older than 9.6.0), force the
+	 * value to false and emit a settings warning so the merchant understands the option
+	 * is inactive until the gateway is installed or updated, rather than saving a
+	 * silent no-op.
+	 *
+	 * @param array<string, mixed> $input The raw submitted settings input.
+	 * @return bool The sanitized boolean value for the option.
+	 */
+	private function sanitize_stripe_express_checkout_skip( array $input ): bool {
+		if ( ! $this->is_woocommerce_available() ) {
+			return Settings::is_stripe_express_checkout_skip_enabled();
+		}
+
+		$enabled = '1' === ( $input['woocommerce_skip_stripe_express_checkout'] ?? null );
+
+		if ( $enabled && ! $this->is_stripe_express_checkout_supported() ) {
+			add_settings_error(
+				'private_captcha_settings',
+				'stripe_express_checkout_unsupported',
+				sprintf(
+					// translators: %s is a link to the WooCommerce Stripe Gateway plugin.
+					__(
+						'The WooCommerce Stripe Express Checkout option was not enabled because the %s is not installed or is older than version 9.6.0. Please install or update the gateway, then re-enable the option.',
+						'private-captcha'
+					),
+					'<a href="https://wordpress.org/plugins/woocommerce-gateway-stripe/" target="_blank">' . __( 'WooCommerce Stripe Gateway', 'private-captcha' ) . '</a>'
+				),
+				'warning'
+			);
+
+			return false;
+		}
+
+		return $enabled;
+	}
+
+	/**
 	 * Render API key field.
 	 */
 	public function api_key_callback(): void {
@@ -552,8 +609,27 @@ class Admin {
 
 	/**
 	 * Render the Stripe express checkout compatibility setting.
+	 *
+	 * The exemption relies on `WC_Stripe_Express_Checkout_Helper::is_express_checkout_context()`,
+	 * which only exists in WooCommerce Stripe Gateway 9.6.0+. When the gateway is missing
+	 * or too old, render a disabled control with a warning instead of a silent no-op checkbox.
 	 */
 	public function woocommerce_skip_stripe_express_checkout_callback(): void {
+		if ( ! $this->is_stripe_express_checkout_supported() ) {
+			echo '<input type="checkbox" id="woocommerce_skip_stripe_express_checkout" name="private_captcha_settings[woocommerce_skip_stripe_express_checkout]" value="1" disabled /> ';
+			echo '<label for="woocommerce_skip_stripe_express_checkout">' . esc_html__( 'Skip captcha for express checkout via WooCommerce Stripe Gateway.', 'private-captcha' ) . '</label>';
+			$warning = sprintf(
+				// translators: %s is a link to the WooCommerce Stripe Gateway plugin.
+				__(
+					'This option requires %s version 9.6.0 or newer. Install or update the gateway to enable the Stripe express checkout exemption.',
+					'private-captcha'
+				),
+				'<a href="https://wordpress.org/plugins/woocommerce-gateway-stripe/" target="_blank">' . esc_html__( 'WooCommerce Stripe Gateway', 'private-captcha' ) . '</a>'
+			);
+			echo '<p id="woocommerce_skip_stripe_express_checkout_description" class="description"><span style="color: #d63638;">' . esc_html__( 'Warning:', 'private-captcha' ) . '</span> ' . wp_kses_post( $warning ) . '</p>';
+			return;
+		}
+
 		$value = Settings::is_stripe_express_checkout_skip_enabled();
 		echo '<input type="checkbox" id="woocommerce_skip_stripe_express_checkout" name="private_captcha_settings[woocommerce_skip_stripe_express_checkout]" value="1" aria-describedby="woocommerce_skip_stripe_express_checkout_description"' . checked( $value, true, false ) . ' /> ';
 		echo '<label for="woocommerce_skip_stripe_express_checkout">' . esc_html__( 'Skip captcha for express checkout via WooCommerce Stripe Gateway.', 'private-captcha' ) . '</label>';
@@ -694,9 +770,7 @@ class Admin {
 
 		$sanitized['debug_mode'] = isset( $input['debug_mode'] ) && '1' === $input['debug_mode'];
 
-		$sanitized['woocommerce_skip_stripe_express_checkout'] = $this->is_woocommerce_available()
-			? '1' === ( $input['woocommerce_skip_stripe_express_checkout'] ?? null )
-			: Settings::is_stripe_express_checkout_skip_enabled();
+		$sanitized['woocommerce_skip_stripe_express_checkout'] = $this->sanitize_stripe_express_checkout_skip( $input );
 
 		$valid_scripts       = array( 'default', 'extended' );
 		$sanitized['script'] = in_array( $input['script'] ?? '', $valid_scripts, true ) ? $input['script'] : 'default';
