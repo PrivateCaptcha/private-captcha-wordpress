@@ -438,7 +438,7 @@ class ContactForm7 extends AbstractIntegration {
 				);
 			}
 
-			return true;
+			return $spam;
 		}
 
 		$solution = $this->get_captcha_solution();
