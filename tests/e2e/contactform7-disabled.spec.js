@@ -1,24 +1,27 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 
 // Toggle the Contact Form 7 integration setting via WP-CLI inside the e2e
 // WordPress container. `value` is '1' to enable the integration, '0' to disable it.
-async function setCf7Enabled(value) {
-  const { execSync } = await import('node:child_process');
-  execSync(
-    `docker compose -p private-captcha-wordpress-e2e -f docker/docker-compose.e2e.yml ` +
-      `run --rm --no-deps --entrypoint sh cli -c ` +
-      `'wp --user=admin option patch update private_captcha_settings contactform7_enable ${value}'`,
-    { stdio: 'ignore' },
+function setCf7Enabled(value) {
+  execFileSync(
+    'docker',
+    [
+      'compose', '-p', 'private-captcha-wordpress-e2e', '-f', 'docker/docker-compose.e2e.yml',
+      'run', '--rm', '--no-deps', '-T', '--entrypoint', 'sh', 'cli', '/e2e/wp-cli.sh',
+      '--user=admin', 'option', 'patch', 'update', 'private_captcha_settings', 'contactform7_enable', value,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' },
   );
 }
 
-test.afterAll(async () => {
+test.afterAll(() => {
   // Leave the integration enabled so the rest of the e2e suite stays green.
-  await setCf7Enabled('1');
+  setCf7Enabled('1');
 });
 
 test('Contact Form 7 collapses [privatecaptcha] to nothing when the integration is disabled', async ({ page }) => {
-  await setCf7Enabled('0');
+  setCf7Enabled('0');
 
   await page.goto('/?pagename=contact-form-7-e2e');
 
@@ -35,7 +38,7 @@ test('Contact Form 7 collapses [privatecaptcha] to nothing when the integration 
 });
 
 test('Contact Form 7 re-renders the widget after the integration is re-enabled', async ({ page }) => {
-  await setCf7Enabled('1');
+  setCf7Enabled('1');
 
   await page.goto('/?pagename=contact-form-7-e2e');
 
