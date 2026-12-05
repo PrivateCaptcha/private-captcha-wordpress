@@ -40,13 +40,14 @@ class ContactForm7 extends AbstractIntegration {
 	 * and including its type attribute with the value "submit".
 	 *
 	 * The pattern tolerates the markup variants that Contact Form 7 preserves verbatim from a hand-written form
-	 * template: multiline start tags (the `s` modifier lets `.` cross newlines and the tempered `(?:(?!>).)*?` token
-	 * never leaves the start tag), spaces around "=" (`type\s*=\s*`), and quoted OR unquoted attribute values. The
-	 * negative lookahead keeps the historical guard added for attributes such as `data-puzzle-type="submit"` by
-	 * refusing a match that is followed by another standalone `type=` attribute, so the LAST real submit type is the
-	 * one that matches.
+	 * template: multiline start tags (the `s` modifier lets `.` cross newlines and the tempered token never leaves the
+	 * start tag), spaces around "=" (`type\s*=\s*`), and quoted OR unquoted attribute values. The tempered token is
+	 * quote-aware (`"[^"]*"|'[^']*'` consumed as a unit before the `(?!>).` fallback) so a ">" that appears inside a
+	 * quoted attribute such as `title="Next >"` does not end the start tag prematurely. The negative lookahead keeps
+	 * the historical guard added for attributes such as `data-puzzle-type="submit"` by refusing a match that is
+	 * followed by another standalone `type=` attribute, so the LAST real submit type is the one that matches.
 	 */
-	private const SUBMIT_BUTTON_REGEX = '/(<(?:input|button)\b(?:(?!>).)*?type\s*=\s*(?:"submit"|\'submit\'|submit\b))(?![^>]*\stype\s*=\s*)/is';
+	private const SUBMIT_BUTTON_REGEX = '/(<(?:input|button)\b(?:(?:"[^"]*"|\'[^\']*\'|(?!>).))*?type\s*=\s*(?:"submit"|\'submit\'|submit\b))(?![^>]*\stype\s*=\s*)/is';
 
 	/**
 	 * Constructor to initialize the integration.
@@ -398,8 +399,8 @@ class ContactForm7 extends AbstractIntegration {
 	 *
 	 * This mirrors the injection decision made by add_widget(): a widget is present when the form has an explicit
 	 * [privatecaptcha] form-tag, or when Contact Form 7's own [submit] form-tag (rendered to a single-line
-	 * <input type="submit" ...> the injection regex matches) or a raw HTML submit button matched by the injection
-	 * regex exists in the form template.
+	 * <input type="submit" ...> the injection regex matches), a raw HTML submit button matched by the injection
+	 * regex, or a hand-embedded `<div class="private-captcha">` widget exists in the form template.
 	 *
 	 * Used to gate validation and spam checks so that a missed injection (for example, a future submit-button markup
 	 * variant the regex does not handle yet) degrades to "captcha skipped" instead of rejecting every submission of
@@ -451,6 +452,14 @@ class ContactForm7 extends AbstractIntegration {
 		if ( method_exists( $contact_form, 'prop' ) ) {
 			$prop      = $contact_form->prop( 'form' );
 			$form_body = is_string( $prop ) ? $prop : '';
+		}
+
+		// A widget that was hand-embedded into the form template as raw HTML (rather than produced by the
+		// [privatecaptcha] form-tag) is preserved verbatim by add_widget(), which detects and skips re-injection for
+		// an existing `<div class="private-captcha">`. Mirror that detection here so validation and verification
+		// still run when such a widget is present even if no capturable submit button is.
+		if ( preg_match( '/<div[^>]+class=["\'][^"\']*private-captcha[^"\']*["\'][^>]*>/i', $form_body ) ) {
+			return true;
 		}
 
 		return $this->content_has_submit_button( $form_body );
