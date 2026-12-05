@@ -428,11 +428,14 @@ class ContactForm7 extends AbstractIntegration {
 			return false;
 		}
 
-		// Explicit [privatecaptcha] form-tag: the widget is rendered by
-		// form_tag_handler() regardless of any submit button.
+		// Explicit [privatecaptcha] form-tag (plain or required): the
+		// widget is rendered by form_tag_handler() regardless of any
+		// submit button. scan_form_tags() matches `type` exactly, so it
+		// would miss the required `privatecaptcha*` variant that this
+		// integration also registers; `basetype` matches both.
 		$captcha_tags = $contact_form->scan_form_tags(
 			array(
-				'type' => 'privatecaptcha',
+				'basetype' => 'privatecaptcha',
 			)
 		);
 
