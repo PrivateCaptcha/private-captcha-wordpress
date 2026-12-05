@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+# Provisioning loads WooCommerce and all form plugins in the same PHP process.
+wp() {
+    php -d memory_limit=512M /usr/local/bin/wp "$@"
+}
+
 : "${PC_API_KEY:?Set PC_API_KEY in docker/.env.e2e}"
 : "${PC_SITEKEY:?Set PC_SITEKEY in docker/.env.e2e}"
 
