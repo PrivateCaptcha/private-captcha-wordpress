@@ -42,12 +42,14 @@ class ContactForm7 extends AbstractIntegration {
 	 * The pattern tolerates the markup variants that Contact Form 7 preserves verbatim from a hand-written form
 	 * template: multiline start tags (the `s` modifier lets `.` cross newlines and the tempered token never leaves the
 	 * start tag), spaces around "=" (`type\s*=\s*`), and quoted OR unquoted attribute values. The tempered token is
-	 * quote-aware (`"[^"]*"|'[^']*'` consumed as a unit before the `(?!>).` fallback) so a ">" that appears inside a
-	 * quoted attribute such as `title="Next >"` does not end the start tag prematurely. The negative lookahead keeps
-	 * the historical guard added for attributes such as `data-puzzle-type="submit"` by refusing a match that is
-	 * followed by another standalone `type=` attribute, so the LAST real submit type is the one that matches.
+	 * quote-aware (`"[^"]*"|'[^']*'` consumed as a unit before the `(?!["'>]).` fallback) so a ">" that appears inside a
+	 * quoted attribute such as `title="Next >"` does not end the start tag prematurely. Excluding `"` and `'` from
+	 * the fallback also makes the alternatives non-overlapping, so scanning many quoted attributes cannot exhaust
+	 * PHP's backtrack limit. The negative lookahead keeps the historical guard added for attributes such as
+	 * `data-puzzle-type="submit"` by refusing a match that is followed by another standalone `type=` attribute, so
+	 * the LAST real submit type is the one that matches.
 	 */
-	private const SUBMIT_BUTTON_REGEX = '/(<(?:input|button)\b(?:(?:"[^"]*"|\'[^\']*\'|(?!>).))*?type\s*=\s*(?:"submit"|\'submit\'|submit\b))(?![^>]*\stype\s*=\s*)/is';
+	private const SUBMIT_BUTTON_REGEX = '/(<(?:input|button)\b(?:(?:"[^"]*"|\'[^\']*\'|(?!["\'>]).))*?type\s*=\s*(?:"submit"|\'submit\'|submit\b))(?![^>]*\stype\s*=\s*)/is';
 
 	/**
 	 * Constructor to initialize the integration.
