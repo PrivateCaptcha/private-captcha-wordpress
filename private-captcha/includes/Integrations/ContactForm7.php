@@ -36,19 +36,15 @@ class ContactForm7 extends AbstractIntegration {
 	private const CF7_FIELD_NAME = 'cf7-private-captcha';
 
 	/**
-	 * Regex matching the opening of an HTML submit button: an <input> or
-	 * <button> start tag, captured from "<" up to and including its
-	 * type attribute with the value "submit".
+	 * Regex matching the opening of an HTML submit button: an <input> or <button> start tag, captured from "<" up to
+	 * and including its type attribute with the value "submit".
 	 *
-	 * The pattern tolerates the markup variants that Contact Form 7
-	 * preserves verbatim from a hand-written form template: multiline
-	 * start tags (the `s` modifier lets `.` cross newlines and the
-	 * tempered `(?:(?!>).)*?` token never leaves the start tag), spaces
-	 * around "=" (`type\s*=\s*`), and quoted OR unquoted attribute
-	 * values. The negative lookahead keeps the historical guard added
-	 * for attributes such as `data-puzzle-type="submit"` by refusing a
-	 * match that is followed by another standalone `type=` attribute, so
-	 * the LAST real submit type is the one that matches.
+	 * The pattern tolerates the markup variants that Contact Form 7 preserves verbatim from a hand-written form
+	 * template: multiline start tags (the `s` modifier lets `.` cross newlines and the tempered `(?:(?!>).)*?` token
+	 * never leaves the start tag), spaces around "=" (`type\s*=\s*`), and quoted OR unquoted attribute values. The
+	 * negative lookahead keeps the historical guard added for attributes such as `data-puzzle-type="submit"` by
+	 * refusing a match that is followed by another standalone `type=` attribute, so the LAST real submit type is the
+	 * one that matches.
 	 */
 	private const SUBMIT_BUTTON_REGEX = '/(<(?:input|button)\b(?:(?!>).)*?type\s*=\s*(?:"submit"|\'submit\'|submit\b))(?![^>]*\stype\s*=\s*)/is';
 
@@ -387,8 +383,8 @@ class ContactForm7 extends AbstractIntegration {
 	}
 
 	/**
-	 * Determine whether the given HTML content contains a submit button
-	 * that add_widget() would inject the captcha widget before.
+	 * Determine whether the given HTML content contains a submit button that add_widget() would inject the captcha
+	 * widget before.
 	 *
 	 * @param string $content HTML content (rendered form or raw template).
 	 * @return bool True if a matching submit button start tag is present.
@@ -398,21 +394,16 @@ class ContactForm7 extends AbstractIntegration {
 	}
 
 	/**
-	 * Determine whether the current Contact Form 7 form is expected to
-	 * render a Private Captcha widget on submission.
+	 * Determine whether the current Contact Form 7 form is expected to render a Private Captcha widget on submission.
 	 *
-	 * This mirrors the injection decision made by add_widget(): a widget
-	 * is present when the form has an explicit [privatecaptcha] form-tag,
-	 * or when Contact Form 7's own [submit] form-tag (rendered to a
-	 * single-line <input type="submit" ...> the injection regex matches)
-	 * or a raw HTML submit button matched by the injection regex exists
-	 * in the form template.
+	 * This mirrors the injection decision made by add_widget(): a widget is present when the form has an explicit
+	 * [privatecaptcha] form-tag, or when Contact Form 7's own [submit] form-tag (rendered to a single-line
+	 * <input type="submit" ...> the injection regex matches) or a raw HTML submit button matched by the injection
+	 * regex exists in the form template.
 	 *
-	 * Used to gate validation and spam checks so that a missed injection
-	 * (for example, a future submit-button markup variant the regex does
-	 * not handle yet) degrades to "captcha skipped" instead of rejecting
-	 * every submission of a form the visitor cannot complete (see bug:
-	 * CF7 forms can render without captcha widget but still reject all
+	 * Used to gate validation and spam checks so that a missed injection (for example, a future submit-button markup
+	 * variant the regex does not handle yet) degrades to "captcha skipped" instead of rejecting every submission of
+	 * a form the visitor cannot complete (see bug: CF7 forms can render without captcha widget but still reject all
 	 * submissions).
 	 *
 	 * @return bool True if the form is expected to render a Private Captcha widget.
@@ -428,11 +419,9 @@ class ContactForm7 extends AbstractIntegration {
 			return false;
 		}
 
-		// Explicit [privatecaptcha] form-tag (plain or required): the
-		// widget is rendered by form_tag_handler() regardless of any
-		// submit button. scan_form_tags() matches `type` exactly, so it
-		// would miss the required `privatecaptcha*` variant that this
-		// integration also registers; `basetype` matches both.
+		// Explicit [privatecaptcha] form-tag (plain or required): the widget is rendered by form_tag_handler()
+		// regardless of any submit button. scan_form_tags() matches `type` exactly, so it would miss the required
+		// `privatecaptcha*` variant that this integration also registers; `basetype` matches both.
 		$captcha_tags = $contact_form->scan_form_tags(
 			array(
 				'basetype' => 'privatecaptcha',
@@ -443,9 +432,8 @@ class ContactForm7 extends AbstractIntegration {
 			return true;
 		}
 
-		// Contact Form 7's [submit] form-tag renders to a single-line,
-		// double-quoted <input type="submit" ...> that the injection
-		// regex always matches, so auto-injection succeeds for it.
+		// Contact Form 7's [submit] form-tag renders to a single-line, double-quoted <input type="submit" ...> that
+		// the injection regex always matches, so auto-injection succeeds for it.
 		$submit_tags = $contact_form->scan_form_tags(
 			array(
 				'type' => 'submit',
@@ -456,10 +444,9 @@ class ContactForm7 extends AbstractIntegration {
 			return true;
 		}
 
-		// A hand-written submit button authored in the form template is
-		// preserved verbatim by Contact Form 7, so checking the template
-		// with the same injection regex tells us whether add_widget()
-		// would inject a widget before it.
+		// A hand-written submit button authored in the form template is preserved verbatim by Contact Form 7, so
+		// checking the template with the same injection regex tells us whether add_widget() would inject a widget
+		// before it.
 		$form_body = '';
 		if ( method_exists( $contact_form, 'prop' ) ) {
 			$prop      = $contact_form->prop( 'form' );
@@ -482,12 +469,10 @@ class ContactForm7 extends AbstractIntegration {
 			return $result;
 		}
 
-		// Defense-in-depth: do not invalidate a submission when the form
-		// did not actually render (and could not have rendered) a Private
-		// Captcha widget. This keeps a missed auto-injection (a submit
-		// button markup variant the regex does not match) from bricking
-		// the form: the captcha is simply skipped instead of every
-		// submission being rejected with no widget to complete.
+		// Defense-in-depth: do not invalidate a submission when the form did not actually render (and could not have
+		// rendered) a Private Captcha widget. This keeps a missed auto-injection (a submit button markup variant the
+		// regex does not match) from bricking the form: the captcha is simply skipped instead of every submission
+		// being rejected with no widget to complete.
 		if ( ! $this->form_should_have_captcha() ) {
 			$this->write_log( 'Skipping captcha validation as the form did not render a Private Captcha widget' );
 			return $result;
@@ -551,11 +536,9 @@ class ContactForm7 extends AbstractIntegration {
 			return $spam;
 		}
 
-		// Defense-in-depth: keep the spam gate consistent with validation.
-		// When the form did not render a Private Captcha widget there is no
-		// solution to verify, so do not flag the submission as spam. This
-		// mirrors the guard in validate_captcha() and prevents a missed
-		// auto-injection from turning into a hard spam rejection.
+		// Defense-in-depth: keep the spam gate consistent with validation. When the form did not render a Private
+		// Captcha widget there is no solution to verify, so do not flag the submission as spam. This mirrors the
+		// guard in validate_captcha() and prevents a missed auto-injection from turning into a hard spam rejection.
 		if ( ! $this->form_should_have_captcha() ) {
 			$this->write_log( 'Skipping captcha verification as the form did not render a Private Captcha widget' );
 			return $spam;
