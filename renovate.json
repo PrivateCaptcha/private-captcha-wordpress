@@ -1,24 +1,44 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base"
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver"
   ],
-  "minimumReleaseAge": "14 days",
+  "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
+  "rebaseWhen": "auto",
+  "postUpdateOptions": ["gomodTidy"],
+  "prConcurrentLimit": 5,
+  "automerge": false,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "ignoreTests": false,
+  "internalChecksAsSuccess": false,
   "packageRules": [
     {
-      "matchDepTypes": ["action"],
-      "pinDigests": true
+      "description": "Default to manual merging unless explicitly allowed below",
+      "matchPackageNames": ["*"],
+      "automerge": false
     },
     {
-      "extends": ["helpers:pinGitHubActionDigests"],
-      "extractVersion": "^(?<version>v?\\d+\\.\\d+\\.\\d+)$",
-      "versioning": "regex:^v?(?<major>\\d+)(\\.(?<minor>\\d+)\\.(?<patch>\\d+))?$"
+      "description": "Automerge minor and patch Docker tag updates",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
     },
     {
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "automergeType": "branch"
+      "description": "Automerge npm patch and minor updates",
+      "matchManagers": ["npm"],
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+        "description": "Automerge patch GitHub Actions updates",
+        "matchManagers": ["github-actions"],
+        "matchDepTypes": ["action", "workflow"],
+        "matchUpdateTypes": ["patch"],
+        "automerge": true
     }
   ]
 }
