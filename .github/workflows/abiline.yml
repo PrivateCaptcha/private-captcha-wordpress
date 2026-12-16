@@ -4,7 +4,7 @@ on:
   issue_comment: # zizmor: ignore[dangerous-triggers]
     types: [created]
   issues:
-    types: [closed]
+    types: [opened, closed]
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [closed]
   workflow_run: # zizmor: ignore[dangerous-triggers]
