@@ -164,7 +164,7 @@ jobs:
       working-directory: private-captcha
 
     - name: Run plugin check
-      uses: wordpress/plugin-check-action@18573eb38f13543484a1f095672dae3849a4fbb0 # v1.1.6
+      uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
       continue-on-error: true
       with:
         build-dir: './private-captcha'
